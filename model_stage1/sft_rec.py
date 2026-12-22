@@ -7,41 +7,6 @@ Architecture:
                            the visual encoder and LLM decoder, TRAINABLE.
   - LoRA adapters:         applied to the LLM layers (Q/K/V/O projections),
                            TRAINABLE. Pass --use_peft to enable.
-
-Only ADSA + LoRA parameters receive gradients.  The original Qwen2.5-VL
-weights are never modified.
-Stage I objective: L_gnd + lambda_apa * L_APA (instance-averaged bbox BCE).
-
-Data format (llamafactory-style JSON/JSONL):
-  {
-    "messages": [
-      {"role": "user", "content": "<image>...question..."},
-      {"role": "assistant", "content": "Disease<box>[[x1,y1,x2,y2]]</box>\\n..."}
-    ],
-    "images": ["/abs/path/to/image.jpg"]
-  }
-
-The assistant content is the supervised target.
-Only assistant-turn tokens are trained on; prompt + image tokens → -100.
-
-Run example (from open-r1-multimodal/):
-  torchrun --nproc_per_node=3 src/open_r1/sft_rec.py \\
-      --model_name_or_path /home/ubuntu/pretrained_model/qwen25_vl_3b \\
-      --dataset_name data_config/sft_rec.yaml \\
-      --output_dir output/Qwen2.5-VL-3B-SFT-REC \\
-      --use_peft \\
-      --lora_r 64 --lora_alpha 16 \\
-      --num_train_epochs 3 \\
-      --per_device_train_batch_size 2 \\
-      --gradient_accumulation_steps 4 \\
-      --learning_rate 2e-5 \\
-      --torch_dtype bfloat16 \\
-      --attn_implementation flash_attention_2 \\
-      --gradient_checkpointing true \\
-      --deepspeed local_scripts/zero3.json \\
-      --report_to wandb \\
-      --save_steps 100 \\
-      --logging_steps 5
 """
 
 import json
@@ -491,8 +456,5 @@ if __name__ == "__main__":
     parser = TrlParser((SFTRecScriptArguments, SFTConfig, ModelConfig))
     script_args, training_args, model_args = parser.parse_args_and_config()
     main(script_args, training_args, model_args)
-
-# 运行命令行：
-# CUDA_VISIBLE_DEVICES=1 python src/open_r1/sft_rec.py     --output_dir output/Qwen2.5-VL-3B-SFT-REC     --model_name_or_path /home/ubuntu/pretrained_model/qwen25_vl_3b     --dataset_name data_config/sft_rec.yaml     --use_peft     --lora_r 64     --lora_alpha 16     --lora_dropout 0.05     --num_train_epochs 4     --per_device_train_batch_size 2     --gradient_accumulation_steps 4     --eval_data_path /home/ubuntu/medgroundr1_dataset/chestxray8_test_llamafactory.json     --attn_implementation eager
 
 
